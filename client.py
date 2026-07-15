@@ -34,5 +34,23 @@ def run():
     except grpc.RpcError as e:
         print("StreamRates error:", e)
 
+    # 4) Ejemplo de GetRate
+    print("\nObtener Tasa (GetRate): USD -> GBP")
+    req_rate = currency_pb2.GetRateRequest(from_currency="USD", to_currency="GBP")
+    try:
+        reply_rate = stub.GetRate(req_rate)
+        print(f"Tasa de cambio: {reply_rate.rate}")
+    except grpc.RpcError as e:
+        print("GetRate error:", e)
+
+    # 5) Ejemplo de Add
+    print("\nSuma (Add): 5.5 + 4.5")
+    req_add = currency_pb2.AddRequest(a=5.5, b=4.5)
+    try:
+        reply_add = stub.Add(req_add)
+        print(f"Resultado de la suma: {reply_add.sum}")
+    except grpc.RpcError as e:
+        print("Add error:", e)
+
 if __name__ == "__main__":
     run()

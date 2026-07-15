@@ -20,6 +20,24 @@ message Currency {
   string name = 2; // "United States Dollar"
 }
 
+message AddRequest {
+  double a = 1;
+  double b = 2;
+}
+
+message AddReply {
+  double sum = 1;
+}
+
+message GetRateRequest {
+  string from_currency = 1;
+  string to_currency = 2;
+}
+
+message GetRateReply {
+  double rate = 1;
+}
+
 message Empty {}
 
 service CurrencyConverter {
@@ -31,4 +49,9 @@ service CurrencyConverter {
 
   // (Opcional) El servidor stream de tasas periódicas (simulado)
   rpc StreamRates(Empty) returns (stream ConvertReply);
+  // Desafío: Obtener tasa sin convertir
+  rpc GetRate(GetRateRequest) returns (GetRateReply);
+
+  // Operación matemática simple
+  rpc Add(AddRequest) returns (AddReply);
 }

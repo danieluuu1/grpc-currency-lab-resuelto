@@ -1,142 +1,51 @@
-# Laboratorio: Servicio de Conversión de Monedas con gRPC
+# Laboratorio gRPC - Conversión de Monedas
 
-Este laboratorio guía a los estudiantes en la creación, implementación y uso de un servicio gRPC en Python.
+Este repositorio contiene la implementación de un laboratorio de gRPC para realizar operaciones con monedas y cálculos matemáticos simples.
 
-## Resumen del Laboratorio
+## 1. Actividades Completadas
+- Ejecución del servidor y el cliente para los RPCs implementados originalmente (Convert, GetSupportedCurrencies, StreamRates).
+- Modificación del archivo `proto/currency.proto` para agregar un nuevo método `Add` (suma de dos números) y `GetRate` (desafío para obtener la tasa de cambio sin convertir).
+- Recompilación de los stubs de gRPC utilizando `grpc_tools.protoc`.
+- Implementación de la lógica para los nuevos métodos en `server.py`.
+- Llamadas y validaciones de los nuevos métodos desde `client.py`.
 
-**Objetivo:** Construir un servicio gRPC que convierta una cantidad entre monedas (p. ej. USD → EUR).
+## 2. Evidencia de la Ejecución
 
-**RPCs:**
-1.  **Convert** (Unary): Convierte una cantidad con una tasa dada por el servidor.
-2.  **GetSupportedCurrencies** (Server-Streaming): El servidor envía la lista de monedas soportadas.
-3.  **StreamRates** (Server-Streaming - Opcional): Envía actualizaciones periódicas de tasas simuladas.
-
-## 1. Estructura del Proyecto
+A continuación se muestra el log de ejecución del `client.py` interactuando con el `server.py`:
 
 ```
-grpc-currency-lab/
-├─ proto/
-│  └─ currency.proto
-├─ server.py
-├─ client.py
-├─ requirements.txt
-└─ README.md
+Monedas soportadas:
+ - USD: United States Dollar
+ - EUR: Euro
+ - GBP: British Pound
+
+Convert 100.0 USD -> 92.0000 EUR (rate=0.92)
+
+Stream de tasas (ejemplo, 5 items):
+ 1) USD -> EUR : rate=0.92
+ 2) USD -> GBP : rate=0.78
+ 3) EUR -> USD : rate=1.087
+ 4) EUR -> GBP : rate=0.85
+ 5) GBP -> USD : rate=1.28
+
+Obtener Tasa (GetRate): USD -> GBP
+Tasa de cambio: 0.78
+
+Suma (Add): 5.5 + 4.5
+Resultado de la suma: 10.0
 ```
 
-## 2. Definición del Servicio (.proto)
+## 3. Preguntas de Control
 
-El archivo `proto/currency.proto` define los mensajes y servicios. Ver el archivo incluido para más detalles.
+**¿Qué diferencia hay entre una RPC unary y server-streaming?**
+- **Unary RPC:** Es el modelo más simple, donde el cliente envía una única petición al servidor y el servidor devuelve una única respuesta. Por ejemplo, el método `Convert` o el método `Add` donde se pide el cálculo y el servidor responde con un único resultado.
+- **Server-Streaming RPC:** El cliente envía una única petición al servidor, y el servidor devuelve un flujo (stream) de múltiples respuestas a lo largo del tiempo. El cliente lee los mensajes del flujo hasta que no hay más datos. Por ejemplo, el método `StreamRates` o `GetSupportedCurrencies` que envían varios elementos continuamente o en una lista como flujo.
 
-## 3. Preparación del Entorno
-
-Se recomienda usar un entorno virtual (Conda o venv).
-
-```bash
-python -m venv nombre_venv
+**¿Cómo manejarías el caso de una tasa no encontrada en el servidor?**
+- La forma recomendada en gRPC es utilizar los códigos de estado y mensajes de error provistos por el propio framework. Si la tasa no se encuentra, se debe configurar el contexto del servidor (`context`) con un código de estado de error (por ejemplo, `NOT_FOUND` o `INVALID_ARGUMENT`) y un detalle descriptivo antes de retornar la respuesta.
+- **Ejemplo en Python:**
+```python
+context.set_code(grpc.StatusCode.NOT_FOUND)
+context.set_details(f"Rate not found for {from_currency} -> {to_currency}")
+return currency_pb2.GetRateReply()
 ```
-
-Activar el entorno virtual
-
-en Windows – PowerShell
-```bash
-.\nombre_venv\Scripts\Activate.ps1
-```
-
-en Windows – CMD
-```bash
-nombre_venv\Scripts\activate
-```
-
-### Instalación de dependencias
-
-```bash
-pip install -r requirements.txt
-```
-O manualmente:
-```bash
-pip install grpcio grpcio-tools protobuf requests
-```
-
-## 4. Generación de Stubs (Código Python desde Proto)
-
-Para que Python entienda el archivo `.proto`, debemos compilarlo. 
-
-En la linea de comandos (Linux)
-
-Desde la raíz del proyecto (`grpc-currency-lab/`), ejecuta:
-
-```bash
-python -m grpc_tools.protoc -I=./proto --python_out=. --grpc_python_out=. proto/currency.proto
-```
-
-Comando en PowerShell (Windows)
-
-Desde el directorio raíz del proyecto (grpc-currency-lab), ejecuta exactamente:
-
-```bash
-python -m grpc_tools.protoc -I ./proto --python_out=. --grpc_python_out=. ./proto/currency.proto
-```
-
-Esto generará `currency_pb2.py` y `currency_pb2_grpc.py`.
-
-## 5. Implementación del Servidor (`server.py`)
-
-El servidor implementa la clase `CurrencyConverterServicer`.
-- Usa un diccionario `SIMULATED_RATES` para las tasas de cambio.
-- Escucha en el puerto `50051`.
-
-Para iniciarlo:
-```bash
-python server.py
-```
-
-## 6. Implementación del Cliente (`client.py`)
-
-El cliente se conecta al servidor y realiza llamadas a los métodos definidos.
-
-Para ejecutarlo (en otra terminal):
-```bash
-python client.py
-```
-
-## 7. Actividades Sugeridas
-
-1.  **Modificar Tasas:** Agrega soporte para una nueva moneda (ej. JPY) en `server.py`.
-2.  **Manejo de Errores:** Observa qué pasa si pides una conversión de una moneda que no existe.
-3.  **API Real (Extensión):** Intenta conectar el servidor a una API pública de tasas de cambio.
-4.  **Desafío de Modificción de Protocolo (Importante):**
-    *   **Objetivo:** Agregar una nueva función `GetRate` que solo devuelva la tasa de cambio (sin convertir una cantidad).
-    *   **Pasos:**
-        1.  Modificar `proto/currency.proto`:
-            *   Crear mensajes `message RateRequest { string from_currency=1; string to_currency=2; }` y `message RateReply { double rate=1; }`.
-            *   Agregar el método `rpc GetRate(RateRequest) returns (RateReply);` al servicio.
-        2.  **Recompilar los stubs** (paso 4 de esta guía) para que se actualice `currency_pb2_grpc.py`.
-        3.  Implementar el método `GetRate` en `server.py`.
-        4.  Llamarlo desde `client.py`. (¡Si no recompilas, te dará error!)
-
-## 8. Preguntas de Control
-
-- ¿Qué diferencia hay entre una RPC unary y server-streaming?
-- ¿Cómo manejarías el caso de una tasa no encontrada en el servidor?
-
-## 9. Sugerencias de APIs para Tasas en Tiempo Real
-
-Para la actividad de extensión (conectar a una API Real), los estudiantes pueden utilizar una de las siguientes opciones gratuitas:
-
-1.  **Frankfurter API** (Muy recomendada para estudiantes)
-    *   **Ventaja:** Totalmente gratuita, open-source, no requiere registro ni API Key.
-    *   **Ejemplo:** `GET https://api.frankfurter.app/latest?from=USD&to=EUR`
-    *   **Docs:** [frankfurter.app](https://www.frankfurter.app/docs/)
-
-2.  **ExchangeRate-API**
-    *   **Ventaja:** Respuesta JSON limpia y fácil de parsear.
-    *   **Requisito:** Registro gratuito para obtener una API Key.
-    *   **Sitio:** [exchangerate-api.com](https://www.exchangerate-api.com/)
-
-3.  **Fixer.io**
-    *   **Ventaja:** Estándar en la industria.
-    *   **Requisito:** Registro (Plan gratuito con límite de requests).
-    *   **Sitio:** [fixer.io](https://fixer.io/)
-
-**Pista para la implementación:**
-En `server.py`, pueden importar la librería `requests` (ya incluida en `requirements.txt`) para hacer un `requests.get(url)` dentro de una función auxiliar, y actualizar el diccionario `SIMULATED_RATES` con los valores reales recibidos.

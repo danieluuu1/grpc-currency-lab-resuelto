@@ -63,6 +63,24 @@ class CurrencyConverterServicer(currency_pb2_grpc.CurrencyConverterServicer):
                     time.sleep(0.5)  # espera simulada
             # repetir (podrías agregar lógica para salir si context.is_active() == False)
 
+    def GetRate(self, request, context):
+        from_c = request.from_currency.upper()
+        to_c = request.to_currency.upper()
+        rate = None
+        if from_c in SIMULATED_RATES and to_c in SIMULATED_RATES[from_c]:
+            rate = SIMULATED_RATES[from_c][to_c]
+        elif to_c in SIMULATED_RATES and from_c in SIMULATED_RATES[to_c]:
+            rate = 1.0 / SIMULATED_RATES[to_c][from_c]
+        else:
+            context.set_code(grpc.StatusCode.NOT_FOUND)
+            context.set_details(f"Rate not found for {from_c} -> {to_c}")
+            return currency_pb2.GetRateReply()
+        
+        return currency_pb2.GetRateReply(rate=rate)
+
+    def Add(self, request, context):
+        return currency_pb2.AddReply(sum=request.a + request.b)
+
 def serve():
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
     currency_pb2_grpc.add_CurrencyConverterServicer_to_server(CurrencyConverterServicer(), server)
